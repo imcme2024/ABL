@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PSVT 鑑別診断 &amp; アブレーション手技ガイド</title>
+  <meta name="description" content="PSVT鑑別診断・薬理学的負荷試験・CARTO 3アブレーション手技ガイド" />
+  <!-- React + ReactDOM (production) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel standalone (JSX transform in browser) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #05080f; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #05080f; }
+    ::-webkit-scrollbar-thumb { background: #1a2e4a; border-radius: 2px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState } = React;
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  RATIONALE DATABASE  （解説モーダル用）
+// ═══════════════════════════════════════════════════════════════════
+const RATIONALE = {
+  qrs_width: { title:"なぜQRS幅で最初に分ける？", body:`QRS幅はインパルスの心室内伝導速度を反映します。
+
+• Narrow QRS（≤120 ms）：ヒス束より上流で発生し、正常の伝導系を使って心室が興奮 → 上室性起源がほぼ確定。
+
+• Wide QRS（>120 ms）：①心室自体から起源（VT） ②上室性だが脚ブロック/副伝導路経由、の2通りがある。
+
+Wide QRS頻拍は"VTまで除外できない"ため、最初にこの分岐を置くことで致死性不整脈を見落とさないようにします。血行動態が不安定なwide QRS頻拍は問答無用で電気的除細動が優先されます。` },
+
+  p_wave: { title:"なぜP波の有無・形態を確認する？", body:`P波は心房興奮の電気的証拠です。
+
+• P波の有無：頻拍中のP波消失はQRS内埋没を示唆し、AVNRTを強く示唆します（pseudo r' in V1 / pseudo S in II/III/aVF）。
+
+• P波形態：洞性と異なる形態 → 起源が洞結節以外（異所性AT）または逆行性伝導（AVRT/AVNRT）を意味します。
+
+• RP間隔：P波とQRSの位置関係はリエントリー回路の構造を反映し、AVNRT/AVRT/Atypical AVNRTの鑑別に直結します。` },
+
+  rp_interval: { title:"RP間隔の意味と鑑別", body:`RP間隔は「逆行性心房興奮の遅さ」を示します。
+
+• 短RP（RP < 70 ms）：AVNRT典型型。Slow pathway順行（遅い）→ Fast pathway逆行（速い）→ 心室興奮直後に心房が興奮。
+
+• 中等度RP（70〜100 ms）：Orthodromic AVRTの典型。副伝導路逆行伝導時間を反映。
+
+• 長RP（RP > PR）：Atypical AVNRT（Fast-Slow型）またはPJRT（後中隔slow decremental AP）または心房頻拍。
+
+この分類を知っておくとアデノシン投与前から仮診断を立てられます。` },
+
+  adenosine_why: { title:"なぜアデノシンを使うのか？", body:`アデノシンはA1受容体→G蛋白共役型IKAdo活性化→洞結節・AVNを一過性に強力抑制します。
+
+【診断的価値】
+• AVN依存性頻拍（AVNRT / orthodromic AVRT）→ 停止：「回路にAVNが含まれる」確定。
+• AT / AFL → AVブロック出現、頻拍持続：「起源は心房」確定。露出した心房波を観察。
+• VT → 効果なし。
+
+【実際の使い方】半減期約10秒のため急速静注＋生食フラッシュ必須。心電図連続記録しながら投与し停止直前のP波パターンを後から解析。
+
+【禁忌】WPW+AF（副伝導路伝導相対増加→VFリスク）・喘息。` },
+
+  adenosine_terminates: { title:"停止した → なぜAVN依存性と言えるのか？", body:`リエントリー回路が閉じた「輪」のとき、その一部を一時ブロックすれば停止します。
+
+• AVNRTの回路：Slow pathway → His束 → Fast pathway → 右房（AVN内リエントリー）→ AVN含有 → 停止。
+
+• Orthodromic AVRTの回路：洞結節 → AVN（順行）→ 心室 → 副伝導路（逆行）→ 心房 → AVN → 停止。
+
+• AT / AFL：心房内が起源、AVNは「通過するだけ」→ ブロックされても止まらない。` },
+
+  adenosine_avblock: { title:"停止せずAVブロックが出た → なぜ心房起源か？", body:`AVNブロック中に頻拍が持続 = 「頻拍の起源はAVNより上（心房）にある」。
+
+同時にQRSが減るため心房波が「マスクなし」で現れます。
+
+• 鋸歯状波（flutter wave）→ AFLの確定。
+• 形態の揃ったP波 → ATの確定（P波形態から起源推定も可能）。
+
+これがアデノシンの「診断的マスク除去」効果です。` },
+
+  adenosine_noeffect: { title:"アデノシン無効 → 何を考えるか？", body:`① VT：AVN非依存 → 効かない。Wide QRSならVT最優先。
+② WPW + AF：AVNブロック → 副伝導路経由が相対増加 → VFリスク↑（この場面での投与は危険）。
+③ Antidromic AVRT：Wide QRSリエントリー、不確実。
+④ 不適切な投与（遅い静注・外挿血管）：再投与・投与法確認。` },
+
+  verapamil_why: { title:"なぜベラパミルを使うのか？", body:`L型Ca²⁺チャネル拮抗 → AVNの活動電位を持続的に抑制。
+
+アデノシンとの違い：
+• 作用持続（半減期 2〜7時間）→ 再発抑制に優れる。
+• 血管拡張・陰性変力作用が強い → 低血圧・心不全には禁忌。
+
+【使いどころ】アデノシン後再発の予防的投与 / アデノシン禁忌（喘息）の代替 / 血行動態安定narrow QRS。
+
+【絶対禁忌】WPW症候群 / Wide QRS頻拍（VTへの投与で重篤な血行動態破綻）。` },
+
+  verapamil_terminates: { title:"ベラパミルで停止 → 何が確認できたか？", body:`停止 = リエントリー回路がAVN依存性であることが確認されます（アデノシンと同じ論理）。
+
+ベラパミルはアデノシンより緩徐なため「停止するまでの経過」が追加情報：
+• Warm-up → 停止：徐々にAVN伝導遅延 → AVNRT/AVRTらしい。
+
+停止後の洞調律でデルタ波確認が必須：あり → WPW確定 → アブレーション方針決定。` },
+
+  verapamil_avblock: { title:"ベラパミルでAVブロック・頻拍持続 → 何を意味するか？", body:`AVNブロック後も頻拍持続 = 心房起源の頻拍です。
+
+心室レートを下げつつ経過観察・追加診断の方針に切り替えます。
+
+次ステップ：β遮断薬追加、電気的除細動（AFL）、または抗不整脈薬（Ib/Ic/III群）。` },
+
+  atropine_why: { title:"なぜアトロピンを使うのか？", body:`ムスカリン受容体（M2）拮抗 → 迷走神経の心臓抑制遮断。
+
+① 停止後の過度の洞停止・AVブロック（アデノシン遷延）への拮抗。
+② 迷走神経亢進が誘因のまれな頻拍の鑑別・予防。
+③ 除細動後の徐脈対応。
+
+PSVTの根治治療薬ではなく、主に周術期の補助・救済に使います。` },
+
+  procainamide_why: { title:"なぜプロカインアミドを使うのか？", body:`Naチャネル遮断（Class Ia）→ 心筋・特殊伝導系・副伝導路すべての活動電位に作用。
+
+【最大の強み：副伝導路直接遮断】
+ベラパミル・アデノシンは副伝導路を直接遮断しません。プロカインアミドは副伝導路の不応期を延長し伝導を直接抑制。
+
+• WPW + AF（最重要適応）：副伝導路の急速伝導を抑制 → VFへの転落防止。
+
+【注意】低血圧（緩徐静注必須）、QT延長（TdPリスク）、重症心不全禁忌。` },
+
+  wide_qrs_why: { title:"なぜWide QRSは危険なのか？", body:`Wide QRS頻拍の約80%はVTです。「若くて元気そうだからSVT」という判断は誤診率が高い。
+
+VTへのベラパミル投与：陰性変力作用+末梢血管拡張 → 重篤な低血圧・心原性ショック。
+
+【Brugada基準（VT診断）】
+① V1〜V6すべてでRS複合がない → VT
+② RS複合がある場合、最長RS時間 > 100 ms → VT
+③ 房室解離の証拠 → VT
+④ V1・V6のQRS形態がVTモルフォロジー基準を満たす → VT
+
+すべて陰性のときのみSVT with aberrancyを考慮。` },
+
+  wpw_af_why: { title:"WPW + AFがなぜ最緊急なのか？", body:`通常のAFではAVNがフィルターとして機能し心室レートを制限（100〜180 bpm）。
+
+WPWでは副伝導路（Kent束）が並行存在。不応期の短い副伝導路を通じてAFの高頻度インパルスが直接心室に伝わると：
+• 心室レート 250〜300 bpm → VFへの転落リスク極高。
+
+【禁忌薬】アデノシン・ジゴキシン・ベラパミル（すべて副伝導路伝導相対増加またはAVN選択的抑制）。
+【正しい治療】プロカインアミドまたは緊急電気的除細動。` },
+
+  flutter_why: { title:"心房粗動の発生機序とアデノシンの役割", body:`AFLは右心房内の大きなリエントリー回路（三尖弁輪を一周）で発生。
+
+• 心房レート 250〜350 bpm（典型的に300 bpm）
+• 鋸歯状波：II/III/aVFで陰性（反時計回り典型型）
+• 2:1伝導でHR ≒ 150 bpm
+
+【アデノシンの診断的役割】
+AFLはAVN非依存 → アデノシンでAVNブロック → QRS減少 → flutter波が明瞭に観察（マスク除去）。
+
+【治療】電気的除細動（50〜100J）/ CTIアブレーション（根治率 >95%）。` },
+
+  at_why: { title:"異所性心房頻拍（AT）の機序と診断", body:`ATは洞結節以外の心房細胞が異常自動能または小さなリエントリーで頻拍を起こします。
+
+【P波形態の重要性】
+• II/III/aVFで陰性：下方起源（CS近傍）。
+• V1で陽性：左房起源。
+• warm-up / cool-down現象：自動能性ATの特徴。
+
+【アデノシンとATの関係】
+• AVN一時ブロック → P波が観察しやすくなる（診断的）。
+• 頻拍持続 → 「心房起源」確定。
+• まれにAdenosine-sensitive AT（cAMP依存性）では停止することも。` },
+
+  avnrt_final: { title:"AVNRTの確定診断と病態", body:`AVNRT（房室結節リエントリー頻拍）はPSVTの中で最多（約60%）。
+
+【回路構造】
+• Slow pathway（遅い・不応期短い）：後下方、Koch三角後部。
+• Fast pathway（速い・不応期長い）：前上方、His束近傍。
+
+典型型（Slow-Fast）：Slow pathway順行 → His束 → Fast pathway逆行 → 心房を後から興奮。
+P波はQRSに埋没（pseudo r' in V1, pseudo S in II/III/aVF）。
+
+【アブレーション】Slow pathway焼灼（Koch三角後部）→ 根治率 >95%、永続性AVブロックリスク < 1%。` },
+
+  avrt_final: { title:"AVRTの確定診断と副伝導路", body:`AVRT（房室リエントリー頻拍）はWPW症候群に伴うPSVTで全PSVTの約30%。
+
+【回路】心房 → AVN（順行）→ His束 → 心室 → 副伝導路（逆行）→ 心房（Orthodromic AVRT）
+
+【心電図の特徴】
+• 頻拍中はデルタ波が消失（逆行性伝導のみ）。
+• RP間隔 70〜100 ms（副伝導路逆行伝導時間）。
+• 停止後に洞調律で「デルタ波」出現 → WPW確定。
+
+【根治】カテーテルアブレーション（根治率 >95%）。` },
+
+  vt_final: { title:"VT確定 — 緊急対応の原則", body:`【血行動態による対応】
+① 不安定（意識消失・ショック・肺水腫）→ 即時同期電気的除細動（100〜200J）
+② 安定 → 薬物療法
+
+【薬物選択】
+• アミオダロン（第一選択）：150 mg 10分静注→維持。心機能低下例でも比較的安全。
+• プロカインアミド（構造的心疾患なし）：効果的だがQT延長リスク。
+
+【長期治療】ICD（器質的心疾患のある持続性VT/VF）/ アブレーション（特発性VT）。` },
+
+  // ── EP Lab rationale ──
+  ep_pacing_intro: { title:"EPスタディでペーシング鑑別を行う意義", body:`臨床診断だけでは不十分なケースで、侵襲的EPSにより：
+
+① 頻拍の正確な機序を決定（AVNRT vs AVRT vs AT）
+② 副伝導路・遅伝導路の位置を特定
+③ アブレーションのターゲットを確定
+
+主要な評価項目：
+• HV間隔（正常 35〜55 ms）
+• AH間隔（正常 55〜125 ms）
+• 頻拍中のHis束の位置関係
+• 心房活性化順序（HRAとCSの関係）` },
+
+  para_hisian: { title:"Para-Hisian Pacing ― 原理・設定・判定", body:`【原理】
+His束近傍からHigh/Low outputで刺激し、SA間隔の変化でAVN vs AP逆行経路を鑑別。
+
+High output（His捕捉+）：His束+右室筋が同時興奮 → QRS幅やや狭め → AVNに近い経路
+Low output（His捕捉-）：右室筋のみ → QRS広め（右脚ブロック様）
+
+【判定】ΔSA（High - Low output間のSA間隔差）
+• ΔSA ≥ 10 ms：SA間隔が変化する = nodal retrograde → AVNRT支持
+• ΔSA < 10 ms：SA間隔が一定 = AP retrograde → 副伝導路あり（AVRT確定）
+• Low outputで逆行性伝導なし → VA解離 → AT疑い
+
+【CARTO 3 設定】
+• 刺激部位：His束カテーテル遠位極（H1-2）
+• High output：10〜20 mA / 2 ms
+• Low output：2〜4 mA / 2 ms
+• 周期長：600 ms（100 bpm相当）
+• ペーシング中はCARTO 3マップ収集を一時停止（アーティファクト防止）
+• 記録チャンネル：I, II, V1 / HRA / His近位・遠位 / CS9-10〜CS1-2全極 / RV
+
+【落とし穴】
+• His捕捉の確認はQRS幅変化（≥20 ms）で判断
+• 複数AP存在時は混合パターン → EPS詳細評価
+• 速すぎるペーシングレートでAVN疲労 → SA間隔偽延長に注意` },
+
+  cs_pacing: { title:"CSペーシング ― 逆行性心房活性化パターンの解釈", body:`【何を見るのか】
+心室（RV apex）ペーシング中に逆行性伝導した電気が「どのルートで心房に上がるか」を評価。
+
+【Concentric vs Eccentric】
+Concentric（同心性）：最早期心房活性化がAVN近傍（His近傍またはCS近位） → 副伝導路なし → AVNRT支持
+
+Eccentric（偏心性）：最早期心房活性化がAVN以外 → 副伝導路がその部位近くに存在
+• CS 9-10（CS遠位）最早期 → 左側外側AP
+• CS 7-8〜5-6 最早期 → 左側後壁〜後側壁AP
+• CS 3-4〜1-2 最早期 → 後中隔AP
+• HRA最早期 → 右側AP（自由壁）
+
+【CARTO 3 設定】
+• 刺激部位：RV apex
+• 出力：Diastolic threshold × 2〜3（通常5〜10 mA）
+• 周期長：600〜400 msに短縮しながら評価
+• CS全極（CS1-2〜CS9-10）を同時記録
+• CARTO 3：逆行性最早期心房部位を別レイヤーにアノテーション保存` },
+
+  ppi: { title:"PPI（Post-Pacing Interval）― 原理と判定基準", body:`【PPIとは】
+Entrainment後、ペーシング停止から「最初の自発頻拍の局所EGM」が来るまでの間隔。
+
+【原理】
+ペーシング部位が回路内にある場合：電気が回路を一周して戻る時間 = TCL
+→ PPI ≈ TCL（±30 ms）
+
+ペーシング部位が回路から遠い場合：回路まで往復する余分な時間が加わる
+→ PPI = TCL ＋「ペーシング部位 ↔ 回路の往復時間」
+→ PPI >> TCL
+
+【判定基準】
+• PPI − TCL ≤ 30 ms：回路内 or 近傍 → アブレーションターゲット確度 ◎
+• PPI − TCL 31〜50 ms：回路近傍（許容範囲）
+• PPI − TCL > 50 ms：回路から遠い → 部位の見直し
+
+【AVNRT での使い方】
+Koch三角後方（Slow pathway領域）でのPPI ≈ TCL → 焼灼ターゲットの位置精度を確認
+→ CARTO 3上にPPI値をタグのコメントとして記録し色分けして可視化` },
+
+  entrainment: { title:"Entrainment ― 原理・成立条件・3つの評価指標", body:`【Entrainmentとは】
+リエントリー頻拍を「外部ペーシングで引っ張り込む」技術。頻拍を止めずに回路の構造を外側から調べられる。
+
+【成立条件】
+① ペーシング周期 < TCL
+② 頻拍が持続したままペーシングレートで整調される
+③ ペーシング停止後に元の頻拍が再開
+
+【3つの評価指標】
+① PPI（Post-Pacing Interval）：前述参照。PPI ≈ TCL = 回路内。
+
+② S-EGM間隔：刺激アーティファクト → 局所電位オンセットまでの時間。
+   S-EGM短い = 刺激部位が回路の中（直接興奮させている）。
+   S-EGM長い = 遠回りして戻ってくる（回路の外）。
+
+③ Concealed fusion（隠れた融合）：
+   ペーシング中のQRS形態が頻拍中と同一 = ペーシング部位が回路内。
+   QRS形態が変化 = 回路外（manifest fusion）。
+
+【CARTO 3 設定手順】
+Step 1：TCLを正確に計測（5周期以上の平均）
+Step 2：ペーシング周期 = TCL − 20〜30 ms
+Step 3：5〜10拍バースト → 停止直後に自発頻拍再開を確認
+Step 4：PPI・S-EGM・Concealed fusionを計測
+Step 5：各部位のPPI値をCARTO 3タグに記録（色分け：≤30ms=赤/31-50ms=黄/>50ms=緑外）` },
+
+  carto_anatomy: { title:"CARTO 3 解剖マップ（FAM）― 設定と重要ランドマーク", body:`【なぜ解剖マップを先に作るのか】
+アブレーションの精度は解剖学的精度に直結します。解剖マップがあることで：
+• 「今カテーテルがどこにいるか」がリアルタイムで分かる
+• X線被曝を大幅に削減できる（CARTO 3はx線なしで位置管理可能）
+• Ripple Map / Propagation Mapの精度が上がる
+
+【FAM 基本設定】
+• Map type：Anatomy Only または Voltage
+• Stability Filter：Positional 2 mm / Loop 2 mm
+• 呼吸補正（Respiratory Compensation）：必ずON
+• Smoothing：1〜2（精細）〜 3〜5（粗い輪郭把握）
+• 推奨収集点数：右房 >150点、左房 >200点
+
+【AVNRT用 重要ランドマークタグ】
+• 紫タグ：His束（AH最大点の遠位極）
+• 黄タグ：冠静脈洞口（CSO）
+• 青タグ：三尖弁輪（TA）後中隔部
+→ Koch三角を3Dマップ上で可視化
+
+【SmartTouch接触圧センサーの設定】
+• Force Target：10〜20 g（AVNRT Slow pathway / AP弁輪上）
+• FTI Target：200〜400 g・s（右房）/ 400〜600 g・s（左房）
+• Color Alert：< 5 g = 赤警告 / > 30 g = 黄警告` },
+
+  carto_activation: { title:"CARTO 3 活性化マップ ― WOI・リファレンス設定の根拠", body:`【リファレンスチャンネルの選択原則】
+「頻拍中に安定して記録でき、頻拍開始/終了を確実に反映する電位」を選ぶ。
+
+推奨：
+• AT / AFL：CS近位固定電極（CS 9-10）
+• AVNRT：CS近位（頻拍中に安定）
+• AVRT：CS遠位（逆行性APが最早期に出る部位）
+
+【WOI（Window of Interest）設定の根拠】
+WOIは「頻拍の1周期のうちマップに含める時間窓」。
+
+Focal AT：
+→ WOI開始：リファレンス −60〜−40 ms前
+→ WOI終了：リファレンスの +200〜250 ms後
+→ 目的：最早期部位（P波より40〜60 ms先行する局所電位）をキャプチャするため
+
+Macroreentry AT / AFL：
+→ WOI = TCLの0〜100%（全周期をカバー）
+→ "Early meets Late"（波面の先端と後端が接するポイント）を確認
+
+【Color Scale設定】
+最早期（赤）〜最後期（紫）でTCLの0〜100%を表示
+例：TCL 400 ms → Color range 400 msに設定` },
+
+  carto_voltage: { title:"CARTO 3 電位マップ ― Slow Pathway同定とカラースケール", body:`【なぜ電位マップが有用か（AVNRT）】
+Koch三角の解剖を精密に把握し「どこがHis束に近い危険領域でどこが安全な焼灼領域か」を可視化できます。
+
+【カラースケール設定（右房 / AVNRT用）】
+• 正常（紫）：> 1.0 mV
+• 低電位（黄〜赤）：< 0.5 mV（瘢痕様領域）
+
+【Slow Pathwayのターゲット部位の特徴】
+① CSO（冠静脈洞口）の前方、三尖弁輪との中間
+② A/V比（局所心房電位/心室電位比）< 0.5 の部位
+③ 心房電位が遅れて出現（fractionated EGM）する部位
+
+【A/V比の評価（CARTO 3）】
+→ Ablationカテーテル遠位極（D1-2）の双極電位を確認
+→ A（心房波）:V（心室波）の振幅比を計測
+→ A/V < 0.5 = Slow pathwayターゲット（A > V はHis束近傍 → 危険）` },
+
+  carto_avnrt_abl: { title:"AVNRT アブレーション ― 通電設定・Junctional rhythm・HV監視", body:`【通電パラメータ（ThermoCool SmartTouch使用時）】
+• 出力：30〜40 W
+• 温度上限：43〜45℃
+• 通電時間：60秒
+• 接触圧：10〜20 g（SmartTouchリアルタイム表示を確認）
+• FTI目標：200〜400 g・s
+
+【通電中のモニタリング】
+① HV間隔のリアルタイム監視（最重要）
+   → HV延長 or AVブロック → 即時通電中止
+② Junctional rhythmの確認
+   → 出現 = 正しいSlow pathway領域の証拠 ✓
+   → 速いJunctional rhythm（> 200 bpm）or PR延長 → すぐに通電中止（His束リスク）
+③ Impedanceの変化
+   → 急激な上昇（> 10 Ω）→ 焦げ付きリスク → 出力を下げる
+
+【エンドポイント】
+① AVNRTの非誘発性（burst pacing、アイソプロテレノール負荷下）
+② Slow pathway伝導消失または1:1 slow pathway伝導の消失
+③ 単発のecho beatのみ（完全なAVNRTが誘発されない）は許容` },
+
+  carto_at_map: { title:"AT（Focal）― CARTO 3 活性化マップ + 単極QS + Pace-mapping", body:`【マッピング手順】
+
+Step 1：リファレンス設定
+CS近位（CS 9-10）固定電極をリファレンスに設定
+WOI：リファレンスの −60 ms〜 +200 ms
+
+Step 2：活性化マップ収集（100点以上）
+右房AT：ThermoCool SmartTouch
+左房AT：PentaRay + SmartTouch（高密度収集後に焼灼）
+
+Step 3：最早期点（赤）の同定
+→ Propagation Mapのアニメーションで「一点から同心円状に広がる」= Focal ATの特徴的波面
+
+Step 4：単極電位（UNI）の確認（最重要）
+→ 最早期点でUnipolar EGMを確認
+→ 完全なQSパターン（急峻な下向きmonophasic）= その点が真の起源
+→ rS または Rs → まだ起源でない → さらに探索
+
+Step 5：Pace-mappingで最終確認
+→ 最早期点からペーシング（ATのTCLと同じ周期長）
+→ 12誘導のP波形態をAT中と比較
+→ 11〜12/12一致 → 最良ターゲット確定
+
+【通電設定】
+• 右房：30〜35 W / 接触圧 5〜15 g / 60秒
+• 左房：35〜40 W (Irrigated, 17〜30 mL/min) / 60〜90秒
+• 通電10〜30秒以内に頻拍停止 → 有効ターゲット ✓` },
+
+  carto_avrt_map: { title:"AVRT（WPW）― CARTO 3 副伝導路マッピング戦略", body:`【2つのマッピング戦略】
+
+①「Anterograde（順行性）」：洞調律中のデルタ波最早期部位の同定
+→ 単極電位（UNI）のQSパターンが最早期部位 = AP心室挿入部
+
+②「Retrograde（逆行性）」：AVRT中または心室ペーシング中の最早期心房部位の同定
+→ AP心房挿入部（心房端）を同定
+→ CSペーシング結果と照合
+
+【AP電位（Accessory Pathway Potential）】
+AとVの間に挟まれた小さな急峻な電位 = 副伝導路の直接電位
+→ 最高精度のアブレーションターゲット
+
+【通電設定】
+右側AP：30〜40 W / 60秒 / 接触圧10〜20 g
+左側AP（Irrigated）：35〜45 W / 60〜90秒 / 接触圧10〜20 g
+後中隔AP（CS内）：20〜25 W（CS内は薄い）
+
+【エンドポイント確認】
+① 洞調律中：デルタ波完全消失（isoproterenol負荷下15分でも再出現なし）
+② Para-Hisian Pacing再施行：SA間隔変化が出現（ΔSA ≥ 10 ms）→ nodal retrogradeに変化
+③ AVRT誘発不能` },
+
+  visitag: { title:"VISITAG ― 焼灼品質管理と Gap検出", body:`【VISITAGとは】
+CARTO 3のSmartTouchカテーテルと連動した「アブレーション品質管理モジュール」。
+
+各通電ポイントについて：
+① 接触圧（Contact Force）の平均・変動係数
+② FTI（Force-Time Integral）：接触圧×通電時間の積分
+③ Catheter stability（カテーテルの動き）
+④ Power・Temperature・Time
+を記録し、3Dマップ上に色分けで表示します。
+
+【FTIの意義】
+FTI ∝「どれだけの力で、どれだけの時間、壁に当て続けたか」
+→ FTIが高いほど透壁性の焼灼（transmural lesion）になりやすい。
+
+目安：右房（AVNRT）：200〜400 g・s / 左房（AT/AVRT左側）：400〜600 g・s
+
+【VISITAG設定】
+• Minimum Force：3〜5 g（これ以下の通電点は記録しない）
+• Tag Size：5〜6 mm（隣接通電点との距離基準）
+• Stability：2 mm（カテーテルが動きすぎた通電点は除外）
+
+【実践的活用】
+→ アブレーションラインの「穴（gap）」をVISITAGマップで発見 → 再通電
+→ Koch三角後方のSlow pathwayライン上に連続したVISITAGを確認` },
+
+  ripple_map: { title:"Ripple Map ― 通常の活性化マップの落とし穴を補う", body:`【Ripple Mapとは】
+通常の活性化マップは各点の「最大dV/dt」を1点に圧縮して表示します。
+Ripple Mapは圧縮せず、各収集点の全EGM波形をバー（棒）として3Dマップ上に立体表示します。
+
+【なぜ有用か】
+① 分裂電位（fractionated EGM）がある場合：通常マップでは誤アノテーションが生じやすい。
+   Ripple Mapでは全成分が見えるため誤誘導を防げる。
+② Slow conductionゾーンの同定：バーが長く傾いている部位 = 遅い伝導が起きている。
+③ 伝導ブロック線の確認：波面が途切れる部位 = 機能的ブロック線。
+
+【AT / AFLでの具体的活用】
+Focal AT：
+→ 最早期点のバーが最初に動き出し同心円状に周囲が続く = Focal確認
+
+AFL / Macroreentry AT：
+→ リング状の連続した旋回波面を確認
+→ 解剖学的isthmus（三尖弁輪峡部など）でバーが途切れる = ブロック線
+
+【使用方法（CARTO 3）】
+→ Mappingウィンドウ上部メニュー → "Ripple Map"モードに切替
+→ Playback speedをTCLに合わせて調整` },
+
+  diff_avnrt_avrt: { title:"AVNRT vs AVRT ― EPスタディでの決定的鑑別", body:`【体表面心電図だけでは鑑別困難なケース】
+RP 70〜100 ms（中等度）：AVNRTの非典型型 vs AVRTの両方が該当しうる。
+Concentric逆行性活性化：後中隔APがAVN経由と同じパターンに見える場合がある。
+
+【EPスタディでの決定的鑑別手技】
+
+① Para-Hisian Pacing（最重要）
+SA間隔が変化（ΔSA ≥ 10 ms）→ AVNRT
+SA間隔が一定（ΔSA < 10 ms）→ AVRT（副伝導路あり）
+
+② His束不応期中の心室早期刺激（ES）
+His束が不応の状態（先行する自発QRSの直後）で心室ESを入れる：
+→ 心房が早期興奮する → APを逆行している（AVRT確定）
+→ 心房が早期興奮しない → AP なし（AVNRT支持）
+
+③ VA時間の比較
+Typical AVNRT：VA < 70 ms（P波がQRS内/直後）
+AVRT：VA 70〜100 ms（副伝導路逆行時間分だけ遅れる）
+
+【CARTO 3での記録】
+各ペーシング手技の前後にEGMを別セッションとして保存 → 事後解析が可能。` },
+};
+
+// ═══════════════════════════════════════════════════════════════════
+//  EP LAB PANELS  （診断確定後に表示）
+// ═══════════════════════════════════════════════════════════════════
+const EP_PANELS = {
+  avnrt: {
+    color: "#00c2ff",
+    title: "AVNRT — CARTO 3 手技ガイド",
+    sections: [
+      {
+        label: "🔌 ペーシング手技", color: "#fb923c",
+        items: [
+          { title:"Para-Hisian Pacing", sub:"ΔSA ≥ 10 ms = nodal / < 10 ms = AP確定", tags:["ΔSA判定","AVN vs AP"], r:"para_hisian" },
+          { title:"CSペーシング（逆行性活性化）", sub:"Concentric = AVNRT支持 / Eccentric = AP位置特定", tags:["CS全極同時記録","Concentric判定"], r:"cs_pacing" },
+          { title:"Entrainment（Slow pathway領域）", sub:"Koch三角後方でPPI ≈ TCL → 回路近傍確認", tags:["PPI","Concealed fusion"], r:"entrainment" },
+          { title:"PPI（Post-Pacing Interval）", sub:"PPI − TCL ≤ 30 ms → アブレーションターゲット確度 ◎", tags:["PPI − TCL ≤ 30 ms","タグ色分け"], r:"ppi" },
+        ],
+      },
+      {
+        label: "🗺 CARTO 3 マッピング", color: "#c084fc",
+        items: [
+          { title:"解剖マップ（FAM）+ Koch三角ランドマーク", sub:"His束・CSO・TA 三尖弁輪の3D可視化", tags:["FAM","SmartTouch 10〜20 g","ランドマークタグ"], r:"carto_anatomy" },
+          { title:"電位マップ（Voltage）+ A/V比評価", sub:"Slow pathway領域の同定 / A/V比 < 0.5 がターゲット", tags:["A/V比 < 0.5","Fractionated EGM"], r:"carto_voltage" },
+          { title:"アブレーション設定", sub:"30〜40 W / Junctional rhythm確認 / HV間隔監視", tags:["30〜40 W","Junctional rhythm","HV監視必須"], r:"carto_avnrt_abl" },
+          { title:"VISITAG による焼灼品質管理", sub:"FTI 200〜400 g・s / Slow pathway ラインのgap確認", tags:["VISITAG","FTI 200〜400 g・s"], r:"visitag" },
+        ],
+      },
+      {
+        label: "⚖️ AVNRT vs AVRT 鑑別", color: "#64748b",
+        items: [
+          { title:"EPスタディ決定的鑑別", sub:"Para-Hisian ΔSA / His不応期ES / VA時間比較", tags:["ΔSA","His不応期ES","VA時間"], r:"diff_avnrt_avrt" },
+        ],
+      },
+    ],
+  },
+
+  at: {
+    color: "#00e5a0",
+    title: "AT（心房頻拍）— CARTO 3 手技ガイド",
+    sections: [
+      {
+        label: "🔌 ペーシング手技", color: "#fb923c",
+        items: [
+          { title:"Entrainment（最早期部位近傍）", sub:"Focal vs Macroreentry鑑別 / 一点のみPPI ≈ TCL = Focal確定", tags:["PPI一点のみ≈TCL","Concealed fusion"], r:"entrainment" },
+          { title:"Pace-mapping（12誘導P波一致）", sub:"11〜12/12一致 = 最良ターゲット確定", tags:["12誘導P波比較","TCLと同じ周期長"], r:"carto_at_map" },
+          { title:"CSペーシング（AP除外）", sub:"Concentric確認でAP存在を除外してAT確定", tags:["AP除外","Concentric確認"], r:"cs_pacing" },
+          { title:"PPI 比較（Focal vs Macroreentry）", sub:"複数点でPPI計測 → 1点のみ≈TCL = Focal / 複数点 = Macroreentry", tags:["PPI複数点比較","Macroreentry除外"], r:"ppi" },
+        ],
+      },
+      {
+        label: "🗺 CARTO 3 マッピング", color: "#c084fc",
+        items: [
+          { title:"活性化マップ（WOI・リファレンス設定）", sub:"CS近位リファレンス / WOI −60〜+200 ms / 100点以上", tags:["WOI設定","CS近位リファレンス","100点以上"], r:"carto_activation" },
+          { title:"最早期点 + 単極電位（QSパターン）", sub:"UNI QSパターン = Focal起源の直接的証拠", tags:["Unipolar QS","40〜60 ms先行"], r:"carto_at_map" },
+          { title:"Ripple Map で Focal vs Macroreentry 確認", sub:"同心円状波面 vs リング状旋回をアニメーションで可視化", tags:["Ripple Map","Propagation Map"], r:"ripple_map" },
+          { title:"アブレーション設定（右房 / 左房）", sub:"右房 30〜35 W / 左房 35〜40 W Irrigated / 10〜30秒で停止", tags:["30〜35 W（右房）","35〜40 W（左房）","10〜30秒停止"], r:"carto_at_map" },
+          { title:"VISITAG による焼灼品質管理", sub:"左房FTI 400〜600 g・s / 食道温度モニタリング", tags:["VISITAG","左房FTI 400〜600 g・s"], r:"visitag" },
+        ],
+      },
+    ],
+  },
+
+  avrt: {
+    color: "#ff8c42",
+    title: "AVRT（WPW）— CARTO 3 手技ガイド",
+    sections: [
+      {
+        label: "🔌 ペーシング手技", color: "#fb923c",
+        items: [
+          { title:"Para-Hisian Pacing", sub:"ΔSA < 10 ms = 副伝導路あり → AP位置特定へ", tags:["ΔSA < 10 ms = AP確定","傍中隔AP同定"], r:"para_hisian" },
+          { title:"CSペーシング（AP位置の特定）", sub:"CS遠位最早期 = 左側AP / HRA最早期 = 右側AP / CS中間 = 後中隔AP", tags:["Eccentric活性化","CS全極同時記録"], r:"cs_pacing" },
+          { title:"His束不応期中の心室ES", sub:"心房早期興奮 → AP逆行伝導の直接証明", tags:["His不応期","心房早期興奮 = AP確定"], r:"diff_avnrt_avrt" },
+          { title:"PPI / Entrainment（AP回路確認）", sub:"RV apex PPI − TCL ≈ AH + HA（right AP）を確認", tags:["PPI","AH+HA","右側AP回路"], r:"ppi" },
+        ],
+      },
+      {
+        label: "🗺 CARTO 3 マッピング", color: "#c084fc",
+        items: [
+          { title:"解剖マップ（弁輪全周）", sub:"三尖弁輪（右側）/ 僧帽弁輪（左側）の全周把握", tags:["FAM","SmartTouch必須","弁輪ランドマーク"], r:"carto_anatomy" },
+          { title:"Anterograde 最早期マップ（洞調律中）", sub:"デルタ波基準で最早期UNI QSパターン → AP心室挿入部", tags:["Delta wave最早期","UNI QS","AP電位"], r:"carto_avrt_map" },
+          { title:"Retrograde 逆行性最早期心房マップ", sub:"AVRT中/心室ペーシング中の最早期心房電位 = AP心房挿入部", tags:["逆行性最早期","AP電位（AV間）","CSペーシング照合"], r:"carto_avrt_map" },
+          { title:"アブレーション設定（右側 / 左側AP）", sub:"右側 30〜40 W / 左側 35〜45 W Irrigated / デルタ波消失確認", tags:["右側 30〜40 W","左側 35〜45 W","デルタ波消失"], r:"carto_avrt_map" },
+          { title:"エンドポイント確認 + VISITAG", sub:"Para-Hisian再施行でΔSA ≥ 10 msに変化 = AP完全ブロック", tags:["AP完全ブロック","Para-Hisian再確認","FTI 400〜600 g・s"], r:"visitag" },
+        ],
+      },
+      {
+        label: "⚖️ AVRT vs AVNRT 鑑別", color: "#64748b",
+        items: [
+          { title:"EPスタディ決定的鑑別", sub:"Para-Hisian ΔSA / His不応期ES / VA時間比較", tags:["ΔSA","His不応期ES","VA時間"], r:"diff_avnrt_avrt" },
+        ],
+      },
+    ],
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════════
+//  DECISION TREE DATA
+// ═══════════════════════════════════════════════════════════════════
+const DRUG_C = { adenosine:"#06b6d4", verapamil:"#8b5cf6", atropine:"#f59e0b", procainamide:"#ef4444" };
+const DRUG_L = { adenosine:"アデノシン", verapamil:"ベラパミル", atropine:"アトロピン", procainamide:"プロカインアミド" };
+const DRUG_D = { adenosine:"6 mg 急速静注（効果なければ12 mg）", verapamil:"5 mg 緩徐静注（3〜5分）", atropine:"0.5〜1 mg 静注", procainamide:"17 mg/kg 緩徐静注（最大1 g）" };
+const DRUG_X = { adenosine:"WPW+AF・喘息・2/3度AVブロック", verapamil:"WPW症候群・VT・重症心不全・低血圧", atropine:"緑内障・前立腺肥大", procainamide:"QT延長・重症心不全・SLE" };
+
+const tree = {
+  id:"start", question:"規則的頻拍（HR > 100 bpm）を認める",
+  info:"まず12誘導心電図でQRS幅を確認", rationale:"qrs_width",
+  options:[
+    { label:"QRS幅 ≤ 120 ms（narrow QRS）",
+      next:{ id:"p_check", question:"P波は識別できるか？",
+        info:"V1・II誘導を中心にQRS前後を観察", rationale:"p_wave",
+        options:[
+          { label:"P波なし / QRS内に埋没",
+            next:{ id:"rp", question:"RP間隔を計測する",
+              info:"QRS終了からP波開始まで（逆行性P波の位置）", rationale:"rp_interval",
+              options:[
+                { label:"RP < 70 ms（pseudo r' / pseudo S）",
+                  next:{ id:"ad1", question:"💊 アデノシン 6 mg 急速静注",
+                    isDrug:true, drug:"adenosine", rationale:"adenosine_why",
+                    options:[
+                      { label:"頻拍停止 → 洞調律復帰", rationale:"adenosine_terminates",
+                        next:{ id:"avnrt1", type:"diagnosis", diagnosis:"AVNRT（典型型 Slow-Fast）確定",
+                          color:"#00c2ff", ep:"avnrt", rationale:"avnrt_final",
+                          details:["Slow pathway順行 → Fast pathway逆行","pseudo r' in V1 / pseudo S in II/III/aVF","全PSVTの約60%"],
+                          tx:{ acute:[{d:"adenosine",n:"施行済み ✓"},{d:"verapamil",n:"再発防止 5〜10 mg"}], lt:"Slow pathway アブレーション（根治率 >95%）" },
+                        },
+                      },
+                      { label:"AVブロック出現、頻拍持続", rationale:"adenosine_avblock",
+                        next:{ id:"flutter_c", question:"露出した心房波の形態は？",
+                          info:"II・III・V1で心房波を確認", rationale:"flutter_why",
+                          options:[
+                            { label:"鋸歯状波（II/III陰性flutter波）",
+                              next:{ id:"afl1", type:"diagnosis", diagnosis:"心房粗動（典型型AFL）確定",
+                                color:"#f59e0b", ep:null, rationale:"flutter_why",
+                                details:["三尖弁輪峡部の反時計回りリエントリー","心房レート約300 bpm・2:1伝導でHR≒150","II/III/aVFで深い陰性flutter波"],
+                                tx:{ acute:[{d:"adenosine",n:"診断的（施行済み）"},{d:"verapamil",n:"心拍数コントロール"}], lt:"CTI（三尖弁輪峡部）アブレーション（根治率 >95%）" },
+                              },
+                            },
+                            { label:"洞性と異なる形態のP波",
+                              next:{ id:"at1", type:"diagnosis", diagnosis:"異所性心房頻拍（AT）確定",
+                                color:"#00e5a0", ep:"at", rationale:"at_why",
+                                details:["P波形態が洞性と異なる（起源部位を反映）","warm-up / cool-down現象あり","AVN非依存性確認"],
+                                tx:{ acute:[{d:"adenosine",n:"診断的（施行済み）"},{d:"verapamil",n:"心拍数コントロール"}], lt:"Focal AT アブレーション" },
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      { label:"無効（変化なし）", rationale:"adenosine_noeffect",
+                        next:{ id:"ad2", question:"💊 アデノシン 12 mg に増量・再投与",
+                          isDrug:true, drug:"adenosine", rationale:"adenosine_why",
+                          options:[
+                            { label:"停止", rationale:"adenosine_terminates",
+                              next:{ id:"avnrt2", type:"diagnosis", diagnosis:"AVNRT（典型型）確定",
+                                color:"#00c2ff", ep:"avnrt", rationale:"avnrt_final",
+                                details:["12 mgで停止 — AVN依存性確認","Slow-Fast型AVNRT","再発防止にベラパミルを考慮"],
+                                tx:{ acute:[{d:"verapamil",n:"再発防止 5〜10 mg"}], lt:"Slow pathway アブレーション" },
+                              },
+                            },
+                            { label:"それでも無効",
+                              next:{ id:"vera1", question:"💊 ベラパミル 5 mg 緩徐静注",
+                                isDrug:true, drug:"verapamil", rationale:"verapamil_why",
+                                options:[
+                                  { label:"停止", rationale:"verapamil_terminates",
+                                    next:{ id:"avnrt3", type:"diagnosis", diagnosis:"AVNRT（アデノシン抵抗性）確定",
+                                      color:"#00c2ff", ep:"avnrt", rationale:"avnrt_final",
+                                      details:["ベラパミルで停止 — AVN依存性確認","アデノシン抵抗性のまれなケース","停止後に洞調律のデルタ波確認"],
+                                      tx:{ acute:[{d:"verapamil",n:"施行済み ✓"}], lt:"Slow pathway アブレーション" },
+                                    },
+                                  },
+                                  { label:"AVブロックで持続", rationale:"verapamil_avblock",
+                                    next:{ id:"at2", type:"diagnosis", diagnosis:"心房頻拍 / 心房粗動（AVN非依存性）",
+                                      color:"#00e5a0", ep:"at", rationale:"at_why",
+                                      details:["ベラパミルでもAVブロックのみ — 心房起源確定","詳細なP波形態解析が必要","電気的除細動・アブレーション検討"],
+                                      tx:{ acute:[{d:"verapamil",n:"心拍数コントロール継続"}], lt:"アブレーション / 抗不整脈薬" },
+                                    },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                { label:"RP 70〜100 ms（QRS後方に逆行性P）",
+                  next:{ id:"ad_avrt", question:"💊 アデノシン 6 mg 急速静注",
+                    isDrug:true, drug:"adenosine", rationale:"adenosine_why",
+                    options:[
+                      { label:"停止 → 洞調律でデルタ波あり", rationale:"adenosine_terminates",
+                        next:{ id:"avrt1", type:"diagnosis", diagnosis:"Orthodromic AVRT（WPW症候群）確定",
+                          color:"#ff8c42", ep:"avrt", rationale:"avrt_final",
+                          details:["副伝導路の逆行伝導によるリエントリー","RP 70〜100 ms：副伝導路逆行時間","停止後に洞調律でデルタ波出現"],
+                          tx:{ acute:[{d:"adenosine",n:"施行済み ✓"},{d:"verapamil",n:"WPW確定後のみ使用可"}], lt:"副伝導路 アブレーション（根治率 >95%）" },
+                        },
+                      },
+                      { label:"停止 → デルタ波なし", rationale:"adenosine_terminates",
+                        next:{ id:"avnrt_at", type:"diagnosis", diagnosis:"Atypical AVNRT / Concealed AP",
+                          color:"#a78bfa", ep:"avnrt", rationale:"avnrt_final",
+                          details:["デルタ波なし → 顕性副伝導路除外","Fast-Slow型 AVNRT または concealed AP","EPSで確定診断"],
+                          tx:{ acute:[{d:"adenosine",n:"施行済み ✓"}], lt:"EPS → アブレーション" },
+                        },
+                      },
+                      { label:"AVブロック・無効", rationale:"adenosine_avblock",
+                        next:{ id:"at_rp70", type:"diagnosis", diagnosis:"心房頻拍（RP 70〜100 ms型）",
+                          color:"#00e5a0", ep:"at", rationale:"at_why",
+                          details:["AVN非依存性 → 心房起源","P波形態の詳細解析で起源特定","Adenosine-sensitive ATの可能性も"],
+                          tx:{ acute:[{d:"verapamil",n:"心拍数コントロール"}], lt:"アブレーション" },
+                        },
+                      },
+                    ],
+                  },
+                },
+                { label:"RP > PR（長RP）",
+                  next:{ id:"longRP", question:"P波の極性（II/III/aVF）を確認",
+                    info:"長RP頻拍：AT / Atypical AVNRT / PJRT を鑑別", rationale:"rp_interval",
+                    options:[
+                      { label:"II/III/aVFで陰性（逆行性P）",
+                        next:{ id:"ad_lrp", question:"💊 アデノシン 6 mg 急速静注",
+                          isDrug:true, drug:"adenosine", rationale:"adenosine_why",
+                          options:[
+                            { label:"停止", rationale:"adenosine_terminates",
+                              next:{ id:"pjrt", type:"diagnosis", diagnosis:"PJRT / Atypical AVNRT（Fast-Slow）",
+                                color:"#a78bfa", ep:"avrt", rationale:"avrt_final",
+                                details:["持続性接合部相反性頻拍（PJRT）：後中隔slow decremental AP","自然停止しにくく心筋症を合併することがある","アデノシン停止 → AVN依存性確認"],
+                                tx:{ acute:[{d:"adenosine",n:"施行済み ✓"}], lt:"アブレーション強く推奨" },
+                              },
+                            },
+                            { label:"AVブロックで持続", rationale:"adenosine_avblock",
+                              next:{ id:"at_lrp", type:"diagnosis", diagnosis:"異所性心房頻拍（下方起源AT）",
+                                color:"#00e5a0", ep:"at", rationale:"at_why",
+                                details:["下方起源AT（CS近傍など）","P波がQRSより先行するため長RP","AVN非依存性"],
+                                tx:{ acute:[{d:"verapamil",n:"心拍数コントロール"}], lt:"アブレーション" },
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      { label:"洞性P波様（直立・II/III陽性）",
+                        next:{ id:"sart", type:"diagnosis", diagnosis:"洞房リエントリー頻拍（SART）/ 異所性AT",
+                          color:"#34d399", ep:"at", rationale:"at_why",
+                          details:["P波形態が洞性に類似（右房上部起源）","突然の開始・終了（リエントリー性）","アデノシンで鑑別（SARTなら停止）"],
+                          tx:{ acute:[{d:"adenosine",n:"診断的投与 → SART確認"},{d:"verapamil",n:"心拍数コントロール"}], lt:"アブレーション / β遮断薬" },
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+          { label:"P波あり（識別可能）",
+            next:{ id:"p_freq", question:"P波とQRSの頻度関係は？", rationale:"p_wave",
+              options:[
+                { label:"P波 > QRS（2:1など）",
+                  next:{ id:"afl_d", question:"💊 アデノシン 6 mg でAVブロックを深める",
+                    isDrug:true, drug:"adenosine", rationale:"flutter_why",
+                    options:[
+                      { label:"鋸歯状波が明瞭化", rationale:"adenosine_avblock",
+                        next:{ id:"afl2", type:"diagnosis", diagnosis:"心房粗動（AFL）確定",
+                          color:"#f59e0b", ep:null, rationale:"flutter_why",
+                          details:["三尖弁輪峡部リエントリー","アデノシンでflutter波明瞭化","2:1伝導 → HR≒150 bpmが典型"],
+                          tx:{ acute:[{d:"adenosine",n:"診断的（施行済み）"},{d:"verapamil",n:"心拍数コントロール"}], lt:"CTI アブレーション" },
+                        },
+                      },
+                      { label:"形態の揃ったP波が明瞭化", rationale:"at_why",
+                        next:{ id:"at3", type:"diagnosis", diagnosis:"高頻度型 AT（2:1伝導）確定",
+                          color:"#00e5a0", ep:"at", rationale:"at_why",
+                          details:["高頻度ATで2:1以上のAVブロックを伴う","アデノシンで心室数減少 → P波観察","P波形態で起源推定"],
+                          tx:{ acute:[{d:"verapamil",n:"心拍数コントロール"}], lt:"Focal AT アブレーション" },
+                        },
+                      },
+                    ],
+                  },
+                },
+                { label:"P波 = QRS（1:1）",
+                  next:{ id:"p_morph", question:"P波の形態と位置は？", rationale:"p_wave",
+                    options:[
+                      { label:"QRSより前・洞性と異なる形態",
+                        next:{ id:"at4", type:"diagnosis", diagnosis:"異所性心房頻拍（AT）疑い",
+                          color:"#00e5a0", ep:"at", rationale:"at_why",
+                          details:["P波→QRSの順（AV伝導正常）","P波形態が起源を反映"],
+                          tx:{ acute:[{d:"adenosine",n:"診断的投与"},{d:"verapamil",n:"心拍数コントロール"}], lt:"アブレーション" },
+                        },
+                      },
+                      { label:"QRS直後・II/III/aVFで陰性P",
+                        next:{ id:"avrt_rp", type:"diagnosis", diagnosis:"AVRT / AVNRT（逆行性P波）疑い",
+                          color:"#00c2ff", ep:"avnrt", rationale:"rp_interval",
+                          details:["RP 70〜100 ms → AVRT疑い","RP < 70 ms → AVNRT疑い","アデノシンで確定"],
+                          tx:{ acute:[{d:"adenosine",n:"第一選択 → 確定診断＋停止"}], lt:"アブレーション" },
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    { label:"QRS幅 > 120 ms（wide QRS）",
+      next:{ id:"wide", question:"⚠️ VTを最初に除外する",
+        info:"Wide QRS頻拍の約80%はVT — ベラパミル投与前に必ず確認", rationale:"wide_qrs_why",
+        options:[
+          { label:"房室解離あり / Brugada基準陽性",
+            next:{ id:"vt1", type:"diagnosis", diagnosis:"心室頻拍（VT）確定",
+              color:"#ef4444", ep:null, rationale:"vt_final",
+              details:["房室解離・融合収縮・捕捉収縮はVTの直接証拠","血行動態不安定 → 即時電気的除細動","安定型 → アミオダロン第一選択"],
+              tx:{ acute:[{d:"procainamide",n:"血行動態安定・構造的心疾患なし"},{d:"adenosine",n:"特発性VT（RVOT由来）の鑑別目的のみ"}], lt:"ICD植込み / アブレーション（特発性VT）" },
+            },
+          },
+          { label:"不規則RR + Wide QRS + delta波様",
+            next:{ id:"wpwaf", type:"diagnosis", diagnosis:"⚡ WPW + 心房細動（最緊急！）",
+              color:"#dc2626", ep:null, rationale:"wpw_af_why",
+              details:["副伝導路経由の急速伝導 → VFリスク極高","アデノシン・ジゴキシン・ベラパミル 絶対禁忌","プロカインアミドまたは緊急電気的除細動"],
+              tx:{ acute:[{d:"procainamide",n:"第一選択：副伝導路直接遮断"}], lt:"カテーテルアブレーション（副伝導路焼灼）—必須" },
+            },
+          },
+          { label:"規則的RR + 既知の脚ブロック形態と一致",
+            next:{ id:"svt_ab", question:"💊 アデノシン 6 mg（慎重に）投与",
+              isDrug:true, drug:"adenosine", rationale:"adenosine_why",
+              options:[
+                { label:"停止", rationale:"adenosine_terminates",
+                  next:{ id:"svt_ab1", type:"diagnosis", diagnosis:"SVT with aberrant conduction 確定",
+                    color:"#3b82f6", ep:null, rationale:"wide_qrs_why",
+                    details:["アデノシンで停止 → AVN依存性確認","Wide QRSは脚ブロック（既存または頻拍依存性）","停止後の洞調律でQRS幅確認"],
+                    tx:{ acute:[{d:"adenosine",n:"施行済み ✓"},{d:"verapamil",n:"VT除外確定後に使用可"}], lt:"原疾患（AVNRT/AVRTなど）に準じるアブレーション" },
+                  },
+                },
+                { label:"無効 / 房室解離出現", rationale:"adenosine_noeffect",
+                  next:{ id:"vt2", type:"diagnosis", diagnosis:"VT（再評価）",
+                    color:"#ef4444", ep:null, rationale:"vt_final",
+                    details:["アデノシン無効 → VTの可能性が高い","Brugada基準・房室解離を再確認","血行動態に応じて電気的除細動 or プロカインアミド"],
+                    tx:{ acute:[{d:"procainamide",n:"血行動態安定時"},{d:"atropine",n:"除細動後の徐脈対応"}], lt:"ICD / アブレーション" },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+};
+
+// ═══════════════════════════════════════════════════════════════════
+//  COMPONENTS
+// ═══════════════════════════════════════════════════════════════════
+
+// ── Rationale modal ──────────────────────────────────────────────
+function RModal({ id, onClose }) {
+  const r = RATIONALE[id];
+  if (!r) return null;
+  return (
+    <div onClick={onClose} style={{ position:"fixed",inset:0,background:"rgba(0,0,0,0.82)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999,padding:"20px",backdropFilter:"blur(3px)" }}>
+      <div onClick={e=>e.stopPropagation()} style={{ background:"#0a1628",border:"1px solid #1e3a5f",borderRadius:"18px",padding:"28px",maxWidth:"560px",width:"100%",maxHeight:"82vh",overflowY:"auto",animation:"popIn .22s ease",boxShadow:"0 0 50px rgba(6,182,212,.12)" }}>
+        <div style={{ display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:"14px" }}>
+          <div style={{ display:"flex",alignItems:"center",gap:"8px" }}>
+            <div style={{ width:"3px",height:"22px",background:"linear-gradient(180deg,#06b6d4,#00e5a0)",borderRadius:"2px" }}/>
+            <span style={{ fontSize:"10px",letterSpacing:"2.5px",color:"#06b6d4",fontWeight:"800",textTransform:"uppercase" }}>解説</span>
+          </div>
+          <button onClick={onClose} style={{ background:"#111d30",border:"none",color:"#64748b",cursor:"pointer",fontSize:"12px",borderRadius:"6px",padding:"5px 10px",transition:"all .15s" }}
+            onMouseEnter={e=>e.currentTarget.style.color="#e2e8f0"}
+            onMouseLeave={e=>e.currentTarget.style.color="#64748b"}>✕ 閉じる</button>
+        </div>
+        <div style={{ fontSize:"15px",fontWeight:"800",color:"#f0f0f0",marginBottom:"16px",lineHeight:1.45,letterSpacing:"-.3px" }}>{r.title}</div>
+        <div style={{ fontSize:"13px",color:"#8496b0",lineHeight:1.9,whiteSpace:"pre-wrap" }}>{r.body}</div>
+      </div>
+    </div>
+  );
+}
+function RBtn({ id, label="📖 解説", sm }) {
+  const [o,setO]=useState(false);
+  if (!id||!RATIONALE[id]) return null;
+  return (<>
+    <button onClick={e=>{e.stopPropagation();setO(true);}}
+      style={{ background:"transparent",border:"1px solid #1e3a5f",color:"#06b6d4",borderRadius:"6px",padding:sm?"2px 7px":"4px 11px",fontSize:sm?"10px":"11px",cursor:"pointer",fontWeight:"700",letterSpacing:".3px",transition:"all .15s",flexShrink:0,whiteSpace:"nowrap" }}
+      onMouseEnter={e=>{e.currentTarget.style.background="#06b6d418";e.currentTarget.style.borderColor="#06b6d4";}}
+      onMouseLeave={e=>{e.currentTarget.style.background="transparent";e.currentTarget.style.borderColor="#1e3a5f";}}>
+      {label}
+    </button>
+    {o && <RModal id={id} onClose={()=>setO(false)}/>}
+  </>);
+}
+
+// ── Drug step card ────────────────────────────────────────────────
+function DrugCard({ node, onAnswer }) {
+  const c=DRUG_C[node.drug]||"#06b6d4";
+  const [hov,setHov]=useState(null);
+  return (
+    <div style={{ maxWidth:"560px",width:"100%",animation:"popIn .3s ease" }}>
+      <div style={{ background:`${c}0e`,border:`1.5px solid ${c}45`,borderRadius:"14px",padding:"18px 20px",marginBottom:"16px" }}>
+        <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"10px" }}>
+          <span style={{ fontSize:"10px",letterSpacing:"2px",color:c,fontWeight:"800",textTransform:"uppercase" }}>💊 薬剤投与ステップ</span>
+          {node.rationale && <RBtn id={node.rationale} sm/>}
+        </div>
+        <div style={{ fontSize:"18px",fontWeight:"800",color:"#f0f0f0",marginBottom:"12px" }}>{node.question}</div>
+        <div style={{ display:"inline-flex",alignItems:"center",gap:"8px",background:`${c}12`,border:`1px solid ${c}40`,borderRadius:"8px",padding:"7px 13px",marginBottom:"8px" }}>
+          <span style={{ fontSize:"13px",fontWeight:"700",color:c }}>{DRUG_L[node.drug]}</span>
+          <span style={{ fontSize:"11px",color:"#8496b0" }}>{DRUG_D[node.drug]}</span>
+        </div>
+        <div style={{ fontSize:"11px",color:"#4a5a72" }}><span style={{ color:"#ef4444",fontWeight:"600" }}>禁忌：</span>{DRUG_X[node.drug]}</div>
+      </div>
+      <div style={{ fontSize:"10px",color:"#3d4f68",marginBottom:"8px",letterSpacing:"1px" }}>投与後の反応を選択</div>
+      <div style={{ display:"flex",flexDirection:"column",gap:"7px" }}>
+        {node.options.map((opt,i)=>(
+          <div key={i} style={{ display:"flex",gap:"7px",alignItems:"center" }}>
+            <button onClick={()=>onAnswer(opt.next)} onMouseEnter={()=>setHov(i)} onMouseLeave={()=>setHov(null)}
+              style={{ flex:1,background:hov===i?"#0f2038":"#080d18",border:hov===i?`1.5px solid ${c}`:"1.5px solid #111d30",borderRadius:"10px",padding:"12px 16px",cursor:"pointer",color:hov===i?"#e2e8f0":"#8496b0",fontSize:"13px",textAlign:"left",transition:"all .18s",fontWeight:hov===i?"600":"400" }}>
+              <span style={{ marginRight:"8px",opacity:.4 }}>→</span>{opt.label}
+            </button>
+            {opt.rationale && <RBtn id={opt.rationale} sm/>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Question card ─────────────────────────────────────────────────
+function QuestionCard({ node, onAnswer }) {
+  const [hov,setHov]=useState(null);
+  return (
+    <div style={{ maxWidth:"560px",width:"100%",animation:"popIn .3s ease" }}>
+      <div style={{ marginBottom:"20px" }}>
+        <div style={{ display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:"8px" }}>
+          <span style={{ fontSize:"10px",letterSpacing:"2.5px",color:"#5eead4",fontWeight:"800",textTransform:"uppercase" }}>臨床判断</span>
+          {node.rationale && <RBtn id={node.rationale}/>}
+        </div>
+        <div style={{ fontSize:"19px",fontWeight:"800",color:"#f0f0f0",lineHeight:1.4,letterSpacing:"-.3px" }}>{node.question}</div>
+        {node.info && <div style={{ marginTop:"9px",fontSize:"12px",color:"#8496b0",background:"#080d18",borderLeft:"3px solid #5eead4",padding:"7px 13px",borderRadius:"0 8px 8px 0" }}>{node.info}</div>}
+      </div>
+      <div style={{ display:"flex",flexDirection:"column",gap:"7px" }}>
+        {node.options.map((opt,i)=>(
+          <div key={i} style={{ display:"flex",gap:"7px",alignItems:"center" }}>
+            <button onClick={()=>onAnswer(opt.next)} onMouseEnter={()=>setHov(i)} onMouseLeave={()=>setHov(null)}
+              style={{ flex:1,background:hov===i?"#0f2038":"#080d18",border:hov===i?"1.5px solid #5eead4":"1.5px solid #111d30",borderRadius:"10px",padding:"13px 16px",cursor:"pointer",color:hov===i?"#e2e8f0":"#8496b0",fontSize:"13px",textAlign:"left",transition:"all .18s",display:"flex",alignItems:"center",gap:"10px",fontWeight:hov===i?"600":"400" }}>
+              <span style={{ width:"22px",height:"22px",borderRadius:"50%",flexShrink:0,background:hov===i?"#5eead4":"#111d30",color:hov===i?"#05080f":"#5eead4",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"11px",fontWeight:"800",transition:"all .18s" }}>{String.fromCharCode(65+i)}</span>
+              {opt.label}
+            </button>
+            {opt.rationale && <RBtn id={opt.rationale} sm/>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── EP Lab panel ──────────────────────────────────────────────────
+function EPSection({ section }) {
+  const [open,setOpen]=useState(false);
+  const [openItem,setOpenItem]=useState(null);
+  const c=section.color;
+  return (
+    <div style={{ border:`1px solid ${open?c+"40":"#111d30"}`,borderRadius:"12px",overflow:"hidden",transition:"border-color .2s" }}>
+      <button onClick={()=>setOpen(o=>!o)}
+        style={{ width:"100%",background:open?`${c}08`:"#080d18",border:"none",padding:"12px 16px",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",transition:"background .2s" }}>
+        <div style={{ display:"flex",alignItems:"center",gap:"9px" }}>
+          <span style={{ fontSize:"14px" }}>{section.label.split(" ")[0]}</span>
+          <span style={{ fontSize:"12.5px",fontWeight:"800",color:open?c:"#4a5a72",letterSpacing:".3px",transition:"color .2s" }}>{section.label.split(" ").slice(1).join(" ")}</span>
+          <span style={{ fontSize:"10px",color:"#3d4f68",background:"#0a1628",borderRadius:"20px",padding:"1px 8px",fontWeight:"700" }}>{section.items.length}</span>
+        </div>
+        <span style={{ color:"#3d4f68",fontSize:"11px",fontWeight:"700" }}>{open?"▲":"▼"}</span>
+      </button>
+      {open && (
+        <div style={{ padding:"0 12px 12px",display:"flex",flexDirection:"column",gap:"6px",animation:"popIn .18s ease" }}>
+          {section.items.map((item,i)=>(
+            <div key={i} style={{ background:"#080d18",border:`1px solid ${openItem===i?c+"40":"#111d30"}`,borderRadius:"10px",overflow:"hidden",transition:"border-color .2s" }}>
+              <button onClick={()=>setOpenItem(openItem===i?null:i)}
+                style={{ width:"100%",background:"none",border:"none",padding:"11px 14px",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"10px",textAlign:"left" }}>
+                <div style={{ flex:1 }}>
+                  <div style={{ fontSize:"12.5px",fontWeight:"700",color:"#e2e8f0",marginBottom:"3px",lineHeight:1.4 }}>{item.title}</div>
+                  <div style={{ fontSize:"11px",color:"#4a5a72",marginBottom:"7px",lineHeight:1.5 }}>{item.sub}</div>
+                  <div style={{ display:"flex",flexWrap:"wrap",gap:"4px" }}>
+                    {item.tags.map((t,j)=>(
+                      <span key={j} style={{ background:`${c}14`,border:`1px solid ${c}30`,color:c,borderRadius:"4px",padding:"1px 6px",fontSize:"10px",fontWeight:"700",letterSpacing:".3px",whiteSpace:"nowrap" }}>{t}</span>
+                    ))}
+                  </div>
+                </div>
+                <span style={{ color:openItem===i?c:"#3d4f68",fontSize:"11px",marginTop:"2px",transition:"color .2s" }}>{openItem===i?"▲":"▼"}</span>
+              </button>
+              {openItem===i && (
+                <div style={{ borderTop:"1px solid #111d30",padding:"10px 14px",animation:"popIn .15s ease" }}>
+                  <RBtn id={item.r} label="📖 原理・設定・解釈をすべて読む"/>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EPPanel({ epKey }) {
+  const ep=EP_PANELS[epKey];
+  if(!ep) return null;
+  return (
+    <div style={{ marginTop:"18px",border:`1.5px solid ${ep.color}35`,borderRadius:"14px",overflow:"hidden" }}>
+      <div style={{ background:`${ep.color}0c`,padding:"12px 16px",borderBottom:`1px solid ${ep.color}25`,display:"flex",alignItems:"center",gap:"10px" }}>
+        <div style={{ width:"8px",height:"8px",borderRadius:"50%",background:ep.color,boxShadow:`0 0 8px ${ep.color}` }}/>
+        <span style={{ fontSize:"11px",fontWeight:"800",color:ep.color,letterSpacing:"1px",textTransform:"uppercase" }}>⚡ EPラボ · CARTO 3</span>
+        <span style={{ fontSize:"12px",color:"#8496b0",fontWeight:"600" }}>{ep.title}</span>
+      </div>
+      <div style={{ padding:"12px",display:"flex",flexDirection:"column",gap:"8px",background:"#05080f" }}>
+        {ep.sections.map((s,i)=><EPSection key={i} section={s}/>)}
+      </div>
+    </div>
+  );
+}
+
+// ── Treatment section ─────────────────────────────────────────────
+function TxSection({ tx, color }) {
+  const [o,setO]=useState(false);
+  return (
+    <div style={{ marginTop:"16px" }}>
+      <button onClick={()=>setO(p=>!p)}
+        style={{ background:`${color}12`,border:`1px solid ${color}35`,color:color,borderRadius:"8px",padding:"7px 15px",cursor:"pointer",fontSize:"11.5px",fontWeight:"700",letterSpacing:".3px",transition:"all .15s" }}
+        onMouseEnter={e=>e.currentTarget.style.background=`${color}20`}
+        onMouseLeave={e=>e.currentTarget.style.background=`${color}12`}>
+        {o?"▾ 治療プロトコルを隠す":"▸ 治療プロトコルを表示"}
+      </button>
+      {o && (
+        <div style={{ marginTop:"12px",animation:"popIn .2s ease" }}>
+          <div style={{ fontSize:"10px",color:"#3d4f68",letterSpacing:"1px",marginBottom:"6px" }}>急性期治療</div>
+          <div style={{ display:"flex",flexDirection:"column",gap:"5px",marginBottom:"12px" }}>
+            {tx.acute.map((a,i)=>(
+              <div key={i} style={{ display:"flex",alignItems:"center",gap:"9px",background:"#080d18",borderRadius:"7px",padding:"8px 12px" }}>
+                <span style={{ fontSize:"12px",fontWeight:"700",color:DRUG_C[a.d]||"#fff",flexShrink:0 }}>{DRUG_L[a.d]||a.d}</span>
+                <span style={{ fontSize:"11.5px",color:"#4a5a72" }}>{a.n}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontSize:"10px",color:"#3d4f68",letterSpacing:"1px",marginBottom:"6px" }}>長期治療</div>
+          <div style={{ fontSize:"12.5px",color:"#8496b0",background:"#080d18",borderRadius:"7px",padding:"9px 12px" }}>{tx.lt}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Diagnosis card ────────────────────────────────────────────────
+function DiagnosisCard({ node, onReset }) {
+  const [showEP,setShowEP]=useState(false);
+  const c=node.color;
+  return (
+    <div style={{ background:`${c}0c`,border:`2px solid ${c}`,borderRadius:"16px",padding:"24px",maxWidth:"560px",width:"100%",animation:"popIn .35s ease" }}>
+      {/* Header */}
+      <div style={{ display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:"14px" }}>
+        <div style={{ display:"flex",alignItems:"center",gap:"9px" }}>
+          <div style={{ width:"9px",height:"9px",borderRadius:"50%",background:c,boxShadow:`0 0 10px ${c}`,flexShrink:0 }}/>
+          <span style={{ fontSize:"10px",letterSpacing:"2.5px",color:c,fontWeight:"800",textTransform:"uppercase" }}>確定診断</span>
+        </div>
+        {node.rationale && <RBtn id={node.rationale}/>}
+      </div>
+      {/* Title */}
+      <div style={{ fontSize:"20px",fontWeight:"900",color:"#f0f0f0",marginBottom:"16px",lineHeight:1.3,letterSpacing:"-.4px" }}>{node.diagnosis}</div>
+      {/* Details */}
+      <ul style={{ listStyle:"none",padding:0,margin:0,display:"flex",flexDirection:"column",gap:"7px",marginBottom:"4px" }}>
+        {node.details.map((d,i)=>(
+          <li key={i} style={{ display:"flex",gap:"9px",alignItems:"flex-start" }}>
+            <span style={{ color:c,fontSize:"11px",marginTop:"4px",flexShrink:0 }}>▸</span>
+            <span style={{ fontSize:"13px",color:"#8496b0",lineHeight:1.7 }}>{d}</span>
+          </li>
+        ))}
+      </ul>
+      {/* Treatment */}
+      {node.tx && <TxSection tx={node.tx} color={c}/>}
+      {/* EP Lab button */}
+      {node.ep && EP_PANELS[node.ep] && (
+        <div style={{ marginTop:"12px" }}>
+          <button onClick={()=>setShowEP(o=>!o)}
+            style={{ background:"#080d18",border:`1px solid ${EP_PANELS[node.ep].color}45`,color:EP_PANELS[node.ep].color,borderRadius:"8px",padding:"8px 16px",cursor:"pointer",fontSize:"11.5px",fontWeight:"700",letterSpacing:".3px",transition:"all .15s" }}
+            onMouseEnter={e=>e.currentTarget.style.background=`${EP_PANELS[node.ep].color}12`}
+            onMouseLeave={e=>e.currentTarget.style.background="#080d18"}>
+            {showEP?"▾ EPラボ手技を隠す":"⚡ CARTO 3 ペーシング・マッピング手技を開く"}
+          </button>
+          {showEP && <EPPanel epKey={node.ep}/>}
+        </div>
+      )}
+      {/* Reset */}
+      <button onClick={onReset}
+        style={{ marginTop:"18px",display:"block",background:"transparent",border:`1px solid ${c}35`,color:c,padding:"7px 18px",borderRadius:"8px",cursor:"pointer",fontSize:"11.5px",letterSpacing:".5px",fontWeight:"600",transition:"all .2s" }}
+        onMouseEnter={e=>e.target.style.background=`${c}15`}
+        onMouseLeave={e=>e.target.style.background="transparent"}>
+        ← 最初からやり直す
+      </button>
+    </div>
+  );
+}
+
+// ── Breadcrumb ────────────────────────────────────────────────────
+function Crumb({ history, onJump }) {
+  if(!history.length) return null;
+  return (
+    <div style={{ display:"flex",flexWrap:"wrap",gap:"4px",alignItems:"center",marginBottom:"20px",maxWidth:"560px",width:"100%" }}>
+      <span onClick={()=>onJump(-1)} style={{ fontSize:"11px",color:"#5eead4",cursor:"pointer",fontWeight:"600" }}>開始</span>
+      {history.map((h,i)=>(
+        <span key={i} style={{ display:"flex",alignItems:"center",gap:"4px" }}>
+          <span style={{ color:"#1e2d42",fontSize:"11px" }}>›</span>
+          <span onClick={()=>onJump(i)} title={h.label}
+            style={{ fontSize:"11px",color:i===history.length-1?"#c8d4e8":"#3d4f68",cursor:i===history.length-1?"default":"pointer",maxWidth:"95px",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis" }}>
+            {h.label}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  APP
+// ═══════════════════════════════════════════════════════════════════
+function App() {
+  const [cur,setCur]=useState(tree);
+  const [hist,setHist]=useState([]);
+
+  function go(next) {
+    setHist(h=>[...h,{label:next.question||next.diagnosis||"…",node:cur}]);
+    setCur(next);
+  }
+  function reset() { setCur(tree); setHist([]); }
+  function jump(idx) {
+    if(idx===-1){reset();return;}
+    setCur(hist[idx].node);
+    setHist(h=>h.slice(0,idx));
+  }
+
+  return (
+    <div style={{ minHeight:"100vh",background:"#05080f",display:"flex",flexDirection:"column",alignItems:"center",padding:"36px 16px 64px",fontFamily:"'Noto Sans JP','Hiragino Kaku Gothic Pro',sans-serif" }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800;900&display=swap');
+        @keyframes popIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes hb{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.6)}}
+        *{box-sizing:border-box;}
+        ::-webkit-scrollbar{width:4px}
+        ::-webkit-scrollbar-track{background:#05080f}
+        ::-webkit-scrollbar-thumb{background:#1a2e4a;border-radius:2px}
+      `}</style>
+
+      {/* ── Header ── */}
+      <div style={{ width:"100%",maxWidth:"560px",marginBottom:"32px" }}>
+        {/* ECG line decoration */}
+        <svg width="100%" height="28" style={{ marginBottom:"10px",opacity:.5 }} viewBox="0 0 400 28" preserveAspectRatio="none">
+          <polyline points="0,14 60,14 70,14 75,2 80,26 85,14 95,14 105,14 110,5 115,23 120,14 400,14" fill="none" stroke="#5eead4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+        <div style={{ display:"flex",alignItems:"center",gap:"12px",marginBottom:"14px" }}>
+          <div style={{ flexShrink:0,width:"40px",height:"40px",borderRadius:"10px",background:"linear-gradient(135deg,#00c2ff18,#00e5a018)",border:"1px solid #00c2ff30",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"18px" }}>⚡</div>
+          <div>
+            <div style={{ fontSize:"10px",letterSpacing:"3px",color:"#00c2ff",fontWeight:"800",marginBottom:"3px",textTransform:"uppercase" }}>PSVT · CARTO 3</div>
+            <h1 style={{ margin:0,fontSize:"20px",fontWeight:"900",color:"#e8edf5",letterSpacing:"-.5px",lineHeight:1 }}>鑑別診断 &amp; アブレーション手技ガイド</h1>
+          </div>
+        </div>
+        {/* Chips */}
+        <div style={{ display:"flex",flexWrap:"wrap",gap:"5px" }}>
+          {[["薬理学的負荷試験","#06b6d4"],["Para-Hisian Pacing","#fb923c"],["Entrainment / PPI","#fb923c"],["CSペーシング","#fb923c"],["CARTO 3 特化","#c084fc"],["VISITAG / SmartTouch","#c084fc"],["📖 全項目に解説付き","#5eead4"]].map(([l,c],i)=>(
+            <span key={i} style={{ fontSize:"10px",fontWeight:"700",color:c,background:`${c}10`,border:`1px solid ${c}25`,borderRadius:"5px",padding:"2px 8px",letterSpacing:".2px" }}>{l}</span>
+          ))}
+        </div>
+      </div>
+
+      <Crumb history={hist} onJump={jump}/>
+
+      {cur.type==="diagnosis"
+        ? <DiagnosisCard node={cur} onReset={reset}/>
+        : cur.isDrug
+          ? <DrugCard node={cur} onAnswer={go}/>
+          : <QuestionCard node={cur} onAnswer={go}/>
+      }
+
+      <div style={{ marginTop:"44px",width:"100%",maxWidth:"560px",borderTop:"1px solid #0c1828",paddingTop:"14px" }}>
+        <p style={{ fontSize:"10px",color:"#1e2d42",lineHeight:1.8,margin:0 }}>
+          ⚠️ 本ツールは教育目的です。実際の診断・治療・手技は患者の臨床状態・施設プロトコルに基づき担当医・術者が判断してください。CARTO 3の仕様はソフトウェアバージョンにより異なります。WPW疑い例へのベラパミル・アデノシン投与は慎重に。
+        </p>
+      </div>
+    </div>
+  );
+}
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
